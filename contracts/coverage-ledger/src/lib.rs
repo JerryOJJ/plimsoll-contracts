@@ -74,11 +74,10 @@ pub enum LedgerError {
     UpgradeNotProposed = 14,
     UpgradeDelayNotElapsed = 15,
     SelfAlias = 16,
-    InsufficientStake = 17,
-    Paused = 18,
     Paused = 17,
     LedgerTooOld = 18,
     NoReportToRetract = 19,
+    InsufficientStake = 20,
 }
 
 #[contractevent]
@@ -543,11 +542,10 @@ impl CoverageLedger {
         if role != Some(Role::SupplyPoster) {
             panic_with_error!(&env, LedgerError::NotSupplyPoster);
         }
-        require_listed(&env, &sac);
+        ensure_listed(&env, &sac);
         if !RegistryClient::new(&env, &registry(&env)).has_minimum_stake(&poster) {
             panic_with_error!(&env, LedgerError::InsufficientStake);
         }
-        ensure_listed(&env, &sac);
         if amount < 0 {
             panic_with_error!(&env, LedgerError::InvalidAmount);
         }

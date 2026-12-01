@@ -61,32 +61,24 @@ codes as literal numbers, so a renumbering fails CI.
 | ---: | --- | --- | --- |
 | 1 | [`ReporterNotFound`](#1-reporternotfound) | [`NotAStellarAsset`](#1-notastellarasset) | [`InvalidAmount`](#1-invalidamount) |
 | 2 | [`InvalidName`](#2-invalidname) | [`AlreadyListed`](#2-alreadylisted) | [`NotCovered`](#2-notcovered) |
-| 3 | | [`AssetNotListed`](#3-assetnotlisted) | [`InsufficientBalance`](#3-insufficientbalance) |
-| 4 | | | [`InvalidThreshold`](#4-invalidthreshold) |
-| 4 | | [`NotSupplyPoster`](#4-notsupplyposter) | |
-| 5 | [`InsufficientStake`](#5-insufficientstake) | [`NotReporter`](#5-notreporter) | |
-| 6 | [`InvalidStakeAmount`](#6-invalidstakeamount) | [`InvalidAmount`](#6-invalidamount) | |
-| 7 | [`ReporterAlreadyRegistered`](#7-reporteralreadyregistered) | [`FutureLedger`](#7-futureledger) | |
-
 | 3 | `UpgradeNotProposed` | [`AssetNotListed`](#3-assetnotlisted) | [`InsufficientBalance`](#3-insufficientbalance) |
-| 4 | `UpgradeDelayNotElapsed` | [`NotSupplyPoster`](#4-notsupplyposter) | |
+| 4 | `UpgradeDelayNotElapsed` | [`NotSupplyPoster`](#4-notsupplyposter) | [`InvalidThreshold`](#4-invalidthreshold) |
 | 5 | [`InvalidMetadata`](#5-invalidmetadata) | [`NotReporter`](#5-notreporter) | |
 | 6 | [`InvalidStakeAmount`](#6-invalidstakeamount) | [`InvalidAmount`](#6-invalidamount) | |
 | 7 | [`InsufficientStake`](#7-insufficientstake) | [`FutureLedger`](#7-futureledger) | |
-| 8 | | [`StaleLedger`](#8-staleledger) | |
+| 8 | [`ReporterAlreadyRegistered`](#8-reporteralreadyregistered) | [`StaleLedger`](#8-staleledger) | |
 | 9 | | [`FutureTimestamp`](#9-futuretimestamp) | |
 | 10 | | [`StaleReport`](#10-stalereport) | |
 | 11 | | [`InvalidUri`](#11-invaliduri) | |
 | 12 | | [`ImplausibleAmount`](#12-implausibleamount) | |
 | 13 | | [`TooManyReporters`](#13-toomanyreporters) | |
-| 16 | | [`InsufficientStake`](#16-insufficientstake) | |
-
 | 14 | | [`UpgradeNotProposed`](#14-upgradenotproposed) | |
 | 15 | | [`UpgradeDelayNotElapsed`](#15-upgradedelaynotelapsed) | |
 | 16 | | [`SelfAlias`](#16-selfalias) | |
 | 17 | | [`Paused`](#17-paused) | |
 | 18 | | [`LedgerTooOld`](#18-ledgertooold) | |
 | 19 | | [`NoReportToRetract`](#19-noreporttoretract) | |
+| 20 | | [`InsufficientStake`](#20-insufficientstake) | |
 
 ## RegistryError
 
@@ -115,27 +107,6 @@ registered reporter updating their own entry.
   exceed it.
 - **Remedy:** Use a short, non-empty display name of 1 to 64 bytes.
 
-### 5 `InsufficientStake`
-
-- **Raised by:** `register_reporter(reporter, name)`.
-- **Cause:** The reporter's current balance of the configured native XLM SAC
-  is below `min_stake_stroops`.
-- **Remedy:** Fund the reporter with the required XLM balance, then retry.
-
-### 6 `InvalidStakeAmount`
-
-- **Raised by:** `set_stake_requirement(stake_asset, min_stake_stroops)`.
-- **Cause:** The configured minimum is negative.
-- **Remedy:** Set a non-negative number of stroops.
-
-### 7 `ReporterAlreadyRegistered`
-
-- **Raised by:** `register_reporter(reporter, name)`.
-- **Cause:** The address already has a role. Self-registration only creates a
-  new supply-poster entry and cannot replace an admin-managed role.
-- **Remedy:** Continue using the existing role, or ask the registry admin to
-  change it with `set_reporter`.
-
 ### 5 `InvalidMetadata`
 
 - **Raised by:** `update_reporter_metadata(reporter, name, website_uri,
@@ -148,16 +119,23 @@ registered reporter updating their own entry.
 
 ### 6 `InvalidStakeAmount`
 
-- **Raised by:** `top_up_stake(reporter, amount)`, `reduce_stake(reporter, amount)`.
-- **Cause:** `amount` is zero or negative, or adding `amount` to the existing
-  stake would overflow `i128`.
-- **Remedy:** Pass a strictly positive `amount` within `i128` bounds.
+- **Raised by:** `top_up_stake`, `reduce_stake`, and `set_stake_requirement`.
+- **Cause:** The stake change is zero or negative, the top-up overflows `i128`, or the configured minimum is negative.
+- **Remedy:** Pass a positive stake change within `i128` bounds or a non-negative minimum.
 
 ### 7 `InsufficientStake`
 
-- **Raised by:** `reduce_stake(reporter, amount)`.
-- **Cause:** `amount` exceeds the reporter's currently tracked stake (`stake_of`).
-- **Remedy:** Query `stake_of(reporter)` and reduce by at most that amount.
+- **Raised by:** `reduce_stake(reporter, amount)` and `register_reporter(reporter, name)`.
+- **Cause:** The reduction exceeds tracked stake, or the reporter's balance is below `min_stake_stroops` at registration.
+- **Remedy:** Check `stake_of(reporter)` before reducing stake, or fund the reporter with the required balance before registering.
+
+### 8 `ReporterAlreadyRegistered`
+
+- **Raised by:** `register_reporter(reporter, name)`.
+- **Cause:** The address already has a role. Self-registration only creates a
+  new supply-poster entry and cannot replace an admin-managed role.
+- **Remedy:** Continue using the existing role, or ask the registry admin to
+  change it with `set_reporter`.
 
 ## LedgerError
 
@@ -167,11 +145,7 @@ when several apply the caller sees the first:
 | Function | Order checked |
 | --- | --- |
 | `list_asset` | `NotAStellarAsset` (not a SAC), `AlreadyListed`, `NotAStellarAsset` (SAC name has no issuer) |
-| `post_supply` | auth, `NotSupplyPoster`, `AssetNotListed`, `InsufficientStake`, `InvalidAmount`, `FutureLedger`, `StaleLedger` |
-| `post_reserve` | auth, `AssetNotListed`, `NotReporter`, `InvalidAmount`, `InvalidUri`, `FutureTimestamp`, `ImplausibleAmount`, `StaleReport`, `TooManyReporters` |
-
-| `post_supply` | auth, `Paused`, `NotSupplyPoster`, `AssetNotListed`, `InvalidAmount`, `FutureLedger`, `StaleLedger` |
-| `post_supply` | auth, `Paused`, `NotSupplyPoster`, `AssetNotListed`, `InvalidAmount`, `FutureLedger`, `LedgerTooOld`, `StaleLedger` |
+| `post_supply` | auth, `Paused`, `NotSupplyPoster`, `AssetNotListed`, `InsufficientStake`, `InvalidAmount`, `FutureLedger`, `LedgerTooOld`, `StaleLedger` |
 | `post_reserve` | auth, `Paused`, `AssetNotListed`, `NotReporter`, `InvalidAmount`, `InvalidUri`, `FutureTimestamp`, `ImplausibleAmount`, `StaleReport`, `TooManyReporters` |
 | `retract_reserve` | auth, `AssetNotListed`, `NotReporter`, `NoReportToRetract` |
 | `enable_native_supply` | auth, `AssetNotListed` |
@@ -215,7 +189,7 @@ when several apply the caller sees the first:
   grant the role with `reporter-registry.set_reporter(poster, SupplyPoster, name)`;
   the poster must also keep the configured minimum XLM balance.
 
-### 16 `InsufficientStake`
+### 20 `InsufficientStake`
 
 - **Raised by:** `post_supply`.
 - **Cause:** The poster is registered as a supply poster but its current XLM

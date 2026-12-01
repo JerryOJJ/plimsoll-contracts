@@ -35,13 +35,10 @@ pub enum RegistryError {
     InvalidName = 2,
     UpgradeNotProposed = 3,
     UpgradeDelayNotElapsed = 4,
-    InsufficientStake = 5,
-    InvalidStakeAmount = 6,
-    ReporterAlreadyRegistered = 7,
-
     InvalidMetadata = 5,
     InvalidStakeAmount = 6,
     InsufficientStake = 7,
+    ReporterAlreadyRegistered = 8,
 }
 
 #[contractevent]
@@ -76,6 +73,10 @@ pub struct StakeRequirementSet {
     #[topic]
     pub stake_asset: Address,
     pub min_stake_stroops: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StakeChanged {
     #[topic]
     pub reporter: Address,
@@ -150,6 +151,8 @@ fn meets_minimum_stake(env: &Env, reporter: &Address) -> bool {
         None => return false,
     };
     TokenClient::new(env, &asset).balance(reporter) >= minimum
+}
+
 fn require_registered(env: &Env, reporter: &Address) {
     if !env
         .storage()

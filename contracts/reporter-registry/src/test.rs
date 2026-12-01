@@ -5,9 +5,6 @@ use super::*;
 use soroban_sdk::{
     testutils::{Address as _, Events as _, Ledger as _, MockAuth, MockAuthInvoke},
     token::StellarAssetClient,
-    Address, Bytes, BytesN, Env, IntoVal, String,
-
-    Address, Bytes, BytesN, Env, IntoVal, String, Symbol,
     xdr::ContractEventBody,
     Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val,
 };
